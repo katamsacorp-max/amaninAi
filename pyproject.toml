@@ -1,0 +1,31 @@
+[project]
+name = "amaninai"
+version = "0.1.0"
+description = "AmaninAI - Lokal AI Asisten Kamu"
+license = { text = "AGPL-3.0-or-later" }
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "sqlalchemy[asyncio]>=2.0",
+    "aiosqlite>=0.20",
+    "pydantic>=2.5",
+    "pydantic[email]>=2.5",
+    "python-multipart>=0.0.9",
+    "PyJWT[crypto]>=2.8",
+    "bcrypt>=4.1",
+    "httpx>=0.27",
+    "aiohttp>=3.9",
+    "python-dotenv>=1.0",
+    "sse-starlette>=2.0",
+]
+
+[project.scripts]
+amaninai = "backend.main:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend"]
