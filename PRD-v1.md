@@ -429,6 +429,443 @@ docker compose up -d --build
 
 ---
 
+## 11. Spesifikasi Teknis — Backend
+
+### 11.1 Database Schema
+
+```sql
+-- ============================================
+-- AmaninAI Database Schema (SQLite)
+-- ============================================
+
+-- Organisasi (1 instance = 1 organisasi)
+CREATE TABLE organization (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    name        TEXT NOT NULL,              -- "Katamsacorp", "Puskesmas X"
+    sector      TEXT DEFAULT 'custom',      -- business, healthcare, education, government, custom
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- User
+CREATE TABLE user (
+    id              TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    organization_id TEXT NOT NULL REFERENCES organization(id),
+    name            TEXT NOT NULL,
+    email           TEXT NOT NULL UNIQUE,
+    password_hash   TEXT NOT NULL,          -- bcrypt
+    role            TEXT DEFAULT 'member',  -- admin, member
+    is_active       BOOLEAN DEFAULT 0,      -- admin must approve
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Session (JWT blacklist + refresh)
+CREATE TABLE session (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id     TEXT NOT NULL REFERENCES user(id),
+    token_jti   TEXT NOT NULL UNIQUE,       -- JWT ID
+    expires_at  TIMESTAMP NOT NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Chat
+CREATE TABLE chat (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id     TEXT NOT NULL REFERENCES user(id),
+    title       TEXT,                       -- auto-generated dari pesan pertama
+    model       TEXT DEFAULT 'llama3.2:3b',
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Message
+CREATE TABLE message (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    chat_id     TEXT NOT NULL REFERENCES chat(id),
+    role        TEXT NOT NULL,              -- user, assistant, system, tool
+    content     TEXT NOT NULL,              -- isi pesan (bisa Markdown)
+    tool_calls  TEXT,                       -- JSON: tool calls dari AI
+    tool_result TEXT,                       -- JSON: hasil eksekusi tool
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- AI Provider config
+CREATE TABLE ai_provider (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    org_id      TEXT NOT NULL REFERENCES organization(id),
+    provider    TEXT NOT NULL,              -- ollama, openai, openai_compatible
+    base_url    TEXT NOT NULL,              -- http://localhost:11434
+    api_key     TEXT,                       -- encrypted (opsional)
+    is_default  BOOLEAN DEFAULT 0,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Data Connector (ERP, DB, CSV)
+CREATE TABLE data_connector (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    org_id      TEXT NOT NULL REFERENCES organization(id),
+    type        TEXT NOT NULL,              -- katamsacore, mysql, postgresql, csv, rest_api
+    name        TEXT NOT NULL,              -- "KatamsaCore Victor"
+    config      TEXT NOT NULL,              -- JSON: {url, api_key, database, table, ...}
+    is_active   BOOLEAN DEFAULT 1,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tool (enabled/disabled per organisasi)
+CREATE TABLE tool (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    org_id      TEXT NOT NULL REFERENCES organization(id),
+    tool_name   TEXT NOT NULL,              -- report_generator, stock_checker, po_creator
+    is_enabled  BOOLEAN DEFAULT 1,
+    config      TEXT,                       -- JSON: custom config per tool
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Setup wizard progress
+CREATE TABLE setup_progress (
+    org_id      TEXT PRIMARY KEY REFERENCES organization(id),
+    step        INTEGER DEFAULT 0,          -- 0=belum, 1=akun, 2=AI, 3=data, 4=invite, 5=done
+    completed   BOOLEAN DEFAULT 0,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Error report (lokal, anonim)
+CREATE TABLE error_log (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    error_type  TEXT NOT NULL,
+    traceback   TEXT NOT NULL,              -- sanitized
+    feature     TEXT,                       -- chat, tool_x, setup
+    version     TEXT,
+    os_type     TEXT,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Indexes
+CREATE INDEX idx_chat_user ON chat(user_id);
+CREATE INDEX idx_message_chat ON message(chat_id);
+CREATE INDEX idx_message_created ON message(created_at);
+CREATE INDEX idx_session_user ON session(user_id);
+```
+
+### 11.2 API Endpoints
+
+```
+BASE URL: http://localhost:8000/api/v1
+
+AUTH ─────────────────────────────────────────────
+  POST   /auth/register          ← Register user
+  POST   /auth/login             ← Login → JWT token
+  POST   /auth/refresh           ← Refresh token
+  GET    /auth/me                ← Current user info
+
+SETUP WIZARD ──────────────────────────────────────
+  GET    /setup/status           ← Cek progress setup
+  POST   /setup/organization     ← Step 1: buat organisasi
+  POST   /setup/admin            ← Step 2: buat admin account
+  POST   /setup/ai-provider      ← Step 3: konek AI model
+  POST   /setup/data-connector   ← Step 4: konek data source
+  POST   /setup/invite           ← Step 5: invite team
+  POST   /setup/complete         ← Tandai setup selesai
+  GET    /setup/templates        ← List template organisasi
+
+CHAT ──────────────────────────────────────────────
+  GET    /chats                  ← List chat user
+  POST   /chats                  ← Buat chat baru
+  GET    /chats/:id              ← Detail chat + messages
+  DELETE /chats/:id              ← Hapus chat
+  POST   /chats/:id/messages     ← Kirim pesan → SSE streaming
+  GET    /chats/:id/stream       ← SSE stream (reconnect)
+
+TOOLS ──────────────────────────────────────────────
+  GET    /tools                  ← List tools tersedia
+  POST   /tools/:name/execute    ← Eksekusi tool manual
+  POST   /tools/:name/preview   ← Preview hasil (draft)
+  POST   /tools/:name/accept    ← ACCEPT draft → eksekusi final
+
+CONNECTORS ─────────────────────────────────────────
+  GET    /connectors             ← List konektor terpasang
+  POST   /connectors             ← Tambah konektor baru
+  DELETE /connectors/:id         ← Hapus konektor
+  POST   /connectors/:id/test    ← Test koneksi
+
+ADMIN ──────────────────────────────────────────────
+  GET    /admin/users            ← List user
+  POST   /admin/users/:id/approve ← Approve user
+  POST   /admin/users/:id/reset-password ← Reset password
+  GET    /admin/tools            ← Manage tools
+  PUT    /admin/tools/:id        ← Enable/disable tool
+
+SYSTEM ──────────────────────────────────────────────
+  GET    /health                 ← Health check
+  GET    /version                ← Version info
+  POST   /version/check          ← Check update (ON-DEMAND)
+  POST   /errors/report          ← Kirim error report (anonim)
+```
+
+### 11.3 Tool Execution Pipeline
+
+```
+User: "Laporan penjualan Victor hari ini"
+      │
+      ▼
+┌──────────────────────────────────────────────────────┐
+│ 1. CHAT ROUTER — POST /api/v1/chats/:id/messages     │
+│    Terima pesan user, simpan ke DB                    │
+└──────────────────────┬───────────────────────────────┘
+                       ▼
+┌──────────────────────────────────────────────────────┐
+│ 2. CONTEXT BUILDER                                    │
+│    - Ambil history chat (10 pesan terakhir)           │
+│    - Inject system prompt + tools definition          │
+│    - Format ke format LLM provider                    │
+│                                                       │
+│    System Prompt:                                     │
+│    "Kamu adalah AmaninAI, asisten AI lokal.           │
+│     Bantu user dengan tugas-tugas berikut:            │
+│     Kamu punya akses ke tools:                        │
+│     - generate_report: buat laporan penjualan         │
+│     - check_stock: cek stok barang                    │
+│     - create_po: buat purchase order                  │
+│     ...                                               │
+│     Kalau user minta sesuatu yang butuh data,         │
+│     PASTIKAN pakai tools — jangan mengarang."         │
+└──────────────────────┬───────────────────────────────┘
+                       ▼
+┌──────────────────────────────────────────────────────┐
+│ 3. LLM CALL (Ollama / OpenAI)                        │
+│    Stream token ke user + deteksi tool_call           │
+│                                                       │
+│    Response LLM:                                     │
+│    "Baik, saya akan mengecek laporan..."             │
+│    + tool_call: {                                    │
+│        "name": "generate_report",                    │
+│        "args": {                                     │
+│          "entity": "Victor Computer",                │
+│          "period": "today"                           │
+│        }                                             │
+│      }                                               │
+└──────────────────────┬───────────────────────────────┘
+                       ▼
+┌──────────────────────────────────────────────────────┐
+│ 4. TOOL EXECUTOR                                     │
+│    - Validasi args                                    │
+│    - Cek permission user                              │
+│    - Panggil function: generate_report(...)           │
+│    - Function query ERP connector → data              │
+│    - Return hasil (DRAFT — belum final)              │
+└──────────────────────┬───────────────────────────────┘
+                       ▼
+┌──────────────────────────────────────────────────────┐
+│ 5. RESPONSE BUILDER                                  │
+│    - Format hasil tool jadi Markdown/card            │
+│    - Kirim SSE event: tool_result                    │
+│    - Tampilkan tombol [✅ ACCEPT] [✏️ REVISI]        │
+│                                                       │
+│    SSE events:                                        │
+│    event: message   data: {"token": "Baik"}           │
+│    event: message   data: {"token": ", saya"}         │
+│    ...                                                │
+│    event: tool_call data: {"name":"generate_report"}  │
+│    event: tool_result data: {"status":"draft", ...}   │
+└──────────────────────┬───────────────────────────────┘
+                       ▼
+┌──────────────────────────────────────────────────────┐
+│ 6. USER ACTION (via SSE callback)                    │
+│                                                       │
+│    Kalau ACCEPT:                                     │
+│    → POST /api/v1/tools/:name/accept                 │
+│    → Tool eksekusi final (kirim PO, simpan ke ERP)   │
+│    → Simpan hasil ke message DB                      │
+│                                                       │
+│    Kalau REVISI:                                     │
+│    → User ketik revisi ("pakai format PDF")          │
+│    → LLM dipanggil lagi dengan feedback              │
+│    → Tool re-run dengan argumen baru                 │
+└──────────────────────────────────────────────────────┘
+```
+
+### 11.4 SSE Streaming Format
+
+```
+Client connect: GET /api/v1/chats/:id/stream
+Authorization: Bearer <jwt>
+
+=== Event types ===
+
+# 1. Token streaming (kata per kata)
+event: token
+data: {"content": "Baik"}
+
+event: token
+data: {"content": ", saya"}
+
+# 2. Tool call detected
+event: tool_call
+data: {"name": "generate_report", "args": {"entity": "Victor", "period": "today"}}
+
+# 3. Tool result (DRAFT)
+event: tool_result
+data: {
+  "status": "draft",
+  "tool": "generate_report",
+  "result": {
+    "type": "report_card",
+    "title": "Laporan Penjualan Victor Computer",
+    "date": "10 Juli 2026",
+    "data": {"total": 12500000, "transactions": 15},
+    "actions": ["accept", "revise"]
+  }
+}
+
+# 4. Done
+event: done
+data: {"message_id": "abc123"}
+
+# 5. Error
+event: error
+data: {"code": "TOOL_FAILED", "message": "Gagal konek ke ERP"}
+```
+
+---
+
+## 12. Spesifikasi Teknis — Frontend
+
+### 12.1 Tech: HTMX + Alpine.js + Tailwind CSS
+
+```
+┌──────────────────────────────────────────────────────┐
+│  LIBRARY        │  SIZE    │  FUNGSI                  │
+├─────────────────┼──────────┼──────────────────────────┤
+│  HTMX           │  14 KB   │  Dynamic HTML swap, SSE  │
+│  Alpine.js      │  15 KB   │  Reactive state, modal   │
+│  Tailwind CSS   │  CDN     │  Utility-first styling   │
+│  TOTAL          │  ~30 KB  │  (lebih ringan dari       │
+│                 │          │   jQuery aja!)            │
+└──────────────────────────────────────────────────────┘
+```
+
+### 12.2 Color Scheme — "Aman & Profesional"
+
+```
+┌──────────────────────────────────────────────────────┐
+│                                                      │
+│  PRIMER:     🔵 #1E40AF  (Biru Tua — Aman)           │
+│  SEKUNDER:   🟢 #059669  (Hijau — Sukses/ACCEPT)     │
+│  AKSEN:      🟠 #EA580C  (Oranye — Action/Highlight) │
+│  DANGER:     🔴 #DC2626  (Merah — Tolak/Hapus)        │
+│                                                      │
+│  BACKGROUND: ⬜ #F8FAFC  (Putih kebiruan)             │
+│  SIDEBAR:    ⬛ #1E293B  (Dark navy)                  │
+│  TEXT:       ⬛ #0F172A  (Hampir hitam)               │
+│  TEXT MUTED: ⬜ #64748B  (Abu-abu)                    │
+│                                                      │
+│  CHAT USER:  🔵 #DBEAFE  (Biru muda)                 │
+│  CHAT AI:    ⬜ #F1F5F9  (Abu-abu terang)             │
+│                                                      │
+└──────────────────────────────────────────────────────┘
+```
+
+### 12.3 Wireframe — Main Chat
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  🛡️ AmaninAI          📊 Laporan  📦 Stok  💰 Piutang  👤 M.Noor │ topbar
+├────────────────┬─────────────────────────────────────────────┤
+│                │                                             │
+│  💬 Chat Baru  │  👤 Kamu                            10:30  │
+│                │  ┌─────────────────────────────────────┐   │
+│  ───────────── │  │ Laporan penjualan Victor hari ini   │   │
+│  📋 History    │  └─────────────────────────────────────┘   │
+│  • Laporan..   │                                             │
+│  • Stok pulpen │  🤖 AmaninAI                        10:31  │
+│  • Meeting..   │  ┌─────────────────────────────────────┐   │
+│                │  │ 📊 Laporan Penjualan Victor          │   │
+│  ───────────── │  │                                     │   │
+│  ⚙️ Settings   │  │ Total: Rp 12.500.000                │   │
+│  🚪 Logout     │  │ Transaksi: 15                       │   │
+│                │  │                                     │   │
+│                │  │ [✅ ACCEPT] [✏️ REVISI] [📥 PDF]    │   │
+│                │  └─────────────────────────────────────┘   │
+│                │                                             │
+│                │  ┌─────────────────────────────────────┐   │
+│                │  │ Ketik perintah di sini...      📎 ▶️│   │
+│                │  └─────────────────────────────────────┘   │
+│                │                                             │
+├────────────────┴─────────────────────────────────────────────┤
+│  AmaninAI v1.0 · 100% lokal · AGPL-3.0                       │ footer
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 12.4 Wireframe — Setup Wizard
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│                    🛡️ AmaninAI                               │
+│              "Lokal AI Asisten Kamu"                         │
+│                                                              │
+│  ● Step 1    ○ Step 2    ○ Step 3    ○ Step 4    ○ Step 5  │ progress
+│  ─────────────────────────────────────────────────────────  │
+│                                                              │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │                                                      │   │
+│  │  🎉 Selamat Datang!                                  │   │
+│  │                                                      │   │
+│  │  AmaninAI adalah AI assistant yang jalan di server   │   │
+│  │  kamu sendiri. Gak perlu internet. Data 100% aman.   │   │
+│  │                                                      │   │
+│  │  Setup ini akan memandu kamu dalam 3-5 menit.        │   │
+│  │                                                      │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                              │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  Nama Organisasi                                     │   │
+│  │  ┌──────────────────────────────────────────────┐    │   │
+│  │  │ PT Maju Jaya                                 │    │   │
+│  │  └──────────────────────────────────────────────┘    │   │
+│  │                                                      │   │
+│  │  Jenis Organisasi                                    │   │
+│  │  ┌──────────────────────────────────────────────┐    │   │
+│  │  │ 🏢 Bisnis / UKM                         ▼    │    │   │
+│  │  └──────────────────────────────────────────────┘    │   │
+│  │                                                      │   │
+│  │  ┌────────────┐                                      │   │
+│  │  │  🚀 Lanjut  │                                      │   │
+│  │  └────────────┘                                      │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 12.5 Mobile Layout (Responsive)
+
+```
+┌─────────────────────┐
+│ 🛡️ AmaninAI    👤  │ topbar (full width)
+├─────────────────────┤
+│                     │
+│ 💬 📊 📦 💰  ⚙️    │ tab bar (tools)
+├─────────────────────┤
+│                     │
+│ 👤 Kamu             │
+│ ┌─────────────────┐ │
+│ │ Laporan Victor  │ │ chat bubble
+│ └─────────────────┘ │
+│                     │
+│ 🤖 AmaninAI         │
+│ ┌─────────────────┐ │
+│ │ 📊 Laporan      │ │ tool result
+│ │ Total: Rp 12.5M │ │
+│ │                 │ │
+│ │ [✅] [✏️] [📥] │ │
+│ └─────────────────┘ │
+│                     │
+├─────────────────────┤
+│ Ketik perintah... ▶️│ input (sticky bottom)
+└─────────────────────┘
+```
+
+---
+
 ## 📝 Catatan
 
 - **Nama project**: AmaninAI
