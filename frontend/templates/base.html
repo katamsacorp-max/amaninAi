@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AmaninAI{% endblock %}</title>
+    <meta name="description" content="Lokal AI Asisten Kamu">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1E40AF',
+                        accept: '#059669',
+                        accent: '#EA580C',
+                        danger: '#DC2626',
+                        sidebar: '#1E293B',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        .chat-bubble-user { background: #DBEAFE; border-radius: 16px 16px 4px 16px; }
+        .chat-bubble-ai { background: #F1F5F9; border-radius: 16px 16px 16px 4px; }
+        .tool-card { background: white; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .sidebar-link { color: #CBD5E1; transition: all 0.2s; }
+        .sidebar-link:hover { color: white; background: rgba(255,255,255,0.1); border-radius: 8px; }
+        .sidebar-link.active { color: white; background: #1E40AF; border-radius: 8px; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-900">
+    {% block content %}{% endblock %}
+</body>
+</html>
