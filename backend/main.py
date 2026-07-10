@@ -121,7 +121,7 @@ async def chat_page(request: Request, chat_id: str = None, q: str = None, db: As
 
 @app.post("/chat")
 @app.post("/chat/{chat_id}")
-async def chat_send(request: Request, chat_id: str = None, message: str = Form(...), db: AsyncSession = Depends(get_db)):
+async def chat_send(request: Request, chat_id: str = None, message: str = Form(...), search: str = Form(""), action: str = Form(""), db: AsyncSession = Depends(get_db)):
     token = request.cookies.get("token")
     if not token:
         return RedirectResponse("/login")
@@ -143,7 +143,14 @@ async def chat_send(request: Request, chat_id: str = None, message: str = Form(.
     db.add(msg_user)
     await db.commit()
 
-    ai_response = f"👋 Hai {user.name}! AmaninAI siap membantu.\n\nKamu bilang: \"{message}\"\n\n⚠️ Ini mode demo — LLM belum terhubung. Setup Ollama dulu ya!"
+    # Web search jika tombol 🌐 ditekan
+    if action == "search" and message.strip():
+        from backend.tools.search import web_search
+        search_result = await web_search(message)
+        ai_response = f"🌐 **Pencarian Web**\n\n{search_result}\n\n⚠️ Mode demo — LLM belum terhubung untuk summarization."
+    else:
+        ai_response = f"👋 Hai {user.name}! AmaninAI siap membantu.\n\nKamu bilang: \"{message}\"\n\n⚠️ Ini mode demo — LLM belum terhubung. Setup Ollama dulu ya!"
+
     msg_ai = Message(chat_id=active_chat.id, role="assistant", content=ai_response)
     db.add(msg_ai)
     await db.commit()

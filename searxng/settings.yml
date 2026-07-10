@@ -1,0 +1,25 @@
+# AmaninAI — SearXNG settings
+use_default_settings: true
+
+general:
+  instance_name: "AmaninAI Search"
+  debug: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+server:
+  secret_key: "amaninai-local-search"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  image_proxy: false
+
+ui:
+  static_use_hash: true
+
+enabled_plugins: []

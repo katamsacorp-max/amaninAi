@@ -104,14 +104,19 @@
         <div class="bg-white border-t px-6 py-4">
             <form method="POST" class="flex gap-3">
                 <input type="text" name="message" value="{{ query or '' }}" autofocus
-                    class="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-xl"
                     placeholder="Ketik perintah di sini...">
+                <input type="hidden" name="search" value="{{ 'on' if search_enabled else '' }}">
+                <button type="submit" name="action" value="search"
+                    class="btn-ghost px-3 py-3 rounded-xl text-sm" title="Cari web">
+                    🌐
+                </button>
                 <button type="submit"
-                    class="bg-primary text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-800 transition">
+                    class="bg-primary text-white px-6 py-3 rounded-xl font-semibold">
                     ▶️
                 </button>
             </form>
-            <p class="text-xs text-gray-400 text-center mt-2">AmaninAI v0.1 · 100% lokal · Zero JavaScript</p>
+            <p class="text-xs text-gray-400 text-center mt-2">AmaninAI v0.1 · 100% lokal · Zero JS{% if search_enabled %} · 🌐 Search ON{% endif %}</p>
         </div>
     </main>
 </div>
