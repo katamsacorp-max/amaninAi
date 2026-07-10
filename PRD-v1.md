@@ -1,7 +1,7 @@
 # 🛡️ AmaninAI — Product Requirements Document v1
 
 > **"Lokal AI Asisten Kamu"**  
-> AI Executive Assistant untuk Manager & C-Level. Delegasikan tugas harian ke AI, selesai dalam hitungan detik.
+> AI assistant lokal untuk semua organisasi Indonesia. Dari Puskesmas sampai Kantor Desa, dari Sekolah sampai UKM. Satu perintah, selesai dalam detik.
 
 ---
 
@@ -10,69 +10,118 @@
 1. [Visi & Misi](#1-visi--misi)
 2. [Target User](#2-target-user)
 3. [Problem & Solution](#3-problem--solution)
-4. [Arsitektur Sistem](#4-arsitektur-sistem)
-5. [Fitur MVP](#5-fitur-mvp)
-6. [Tech Stack](#6-tech-stack)
-7. [Security Blueprint](#7-security-blueprint)
-8. [Struktur Folder](#8-struktur-folder)
-9. [Cara Pakai (User Guide)](#9-cara-pakai-user-guide)
-10. [Roadmap](#10-roadmap)
+4. [Setup Wizard & Template Organisasi](#4-setup-wizard--template-organisasi)
+5. [Arsitektur Sistem](#5-arsitektur-sistem)
+6. [Fitur MVP](#6-fitur-mvp)
+7. [Tech Stack](#7-tech-stack)
+8. [Distribusi & Instalasi](#8-distribusi--instalasi)
+9. [Security Blueprint](#9-security-blueprint)
+10. [Struktur Folder](#10-struktur-folder)
+11. [Spesifikasi Teknis — Backend](#11-spesifikasi-teknis--backend)
+12. [Spesifikasi Teknis — Frontend](#12-spesifikasi-teknis--frontend)
+13. [Roadmap](#13-roadmap)
 
 ---
 
 ## 1. Visi & Misi
 
 ### Visi
-Menjadi AI assistant lokal pertama di Indonesia yang **benar-benar mengerjakan**, bukan cuma menjawab.
+Menjadi AI assistant lokal Indonesia yang **benar-benar mengerjakan**, bukan cuma menjawab — bisa dipakai oleh semua jenis organisasi tanpa perlu keahlian teknis.
 
 ### Misi
-- 🚀 Bikin manager gak perlu buka 5 aplikasi berbeda buat 1 tugas
-- ⚡ Eksekusi perintah natural language dalam hitungan detik
+- 🚀 Satu perintah natural language, selesai dalam detik — tanpa buka banyak aplikasi
+- ⚡ Setup 30 detik via 1-click installer — gak perlu sysadmin
 - 🔐 100% data di server sendiri — gak ada yang bocor ke cloud
-- 🇮🇩 Dibangun dari Indonesia, untuk bisnis Indonesia
+- 🇮🇩 Dibangun dari Indonesia, untuk semua organisasi Indonesia
+- 🏥🏫🏛️🏢 Bukan cuma bisnis — Puskesmas, Sekolah, Dinas, UKM semua bisa
 
 ### Siapa "Amanin"?
-**"Amanin"** = amankan dalam bahasa sehari-hari. AI ini mengamankan data kamu (lokal), mengamankan waktu kamu (cepat), dan mengamankan bisnis kamu (terintegrasi).
+**"Amanin"** = amankan dalam bahasa sehari-hari. AI ini mengamankan data kamu (lokal), mengamankan waktu kamu (cepat), dan mengamankan organisasi kamu (terintegrasi).
 
 ---
 
 ## 2. Target User
 
-| Persona | Jabatan | Kebutuhan Utama |
+### Bukan Cuma Bisnis — Semua Organisasi Indonesia
+
+| Sektor | Contoh Organisasi | Kebutuhan Utama |
 |---|---|---|
-| **Mas Noor** | CEO/Owner | Overview 3 cabang, laporan cepat, ambil keputusan |
-| **Bu Gina** | Finance Manager | Cek piutang, bikin invoice, kirim tagihan |
-| **Pak Doni** | Operations Manager | Stok barang, PO otomatis, cek supplier |
-| **Manager lain** | Dept Head | Laporan, scheduling, delegasi tugas |
+| 🏢 **Bisnis / UKM** | PT, CV, toko, warung | Laporan penjualan, stok, PO, piutang, invoice |
+| 🏥 **Kesehatan** | Puskesmas, klinik, RS kecil | Rekam medis, antrian, stok obat, rujukan, laporan |
+| 🏫 **Pendidikan** | Sekolah, kampus, kursus | Jadwal, absensi, nilai, raport, surat, pengumuman |
+| 🏛️ **Pemerintah** | Dinas, kantor desa, kecamatan | Surat menyurat, disposisi, arsip, laporan kinerja |
+| 🎛️ **Custom** | Organisasi apa pun | Bisa pilih sendiri tools yang dibutuhkan |
 
 ### User Profile
 - 🧠 Tech-savvy minimal (bisa pakai smartphone)
-- ⏱️ **Gak punya waktu** buka-buka dashboard satu per satu
+- ⏱️ **Gak punya waktu** buka-buka dashboard / aplikasi satu per satu
 - 🗣️ Lebih nyaman **ngomong/ketik perintah** daripada klik-klik menu
-- 👥 3-10 orang dalam 1 kantor
+- 👥 3-15 orang dalam 1 organisasi
 - 🏢 1 organisasi = 1 instance AmaninAI
 
 ---
 
 ## 3. Problem & Solution
 
-### Problem
+### Problem — Semua Sektor Sama
 ```
-Manager hari ini:
-1. Buka dashboard Victor Computer → catat penjualan
-2. Buka dashboard Pena Lucu → catat penjualan
-3. Buka dashboard Delta Computer → catat penjualan
-4. Buka Excel → kompilasi → bikin laporan
-5. Buka email → kirim ke owner
-⏱️ Waktu: 15-30 menit, setiap hari.
+Staff TU / Admin hari ini:
+1. Buka aplikasi A → cek data
+2. Buka aplikasi B → cek data
+3. Buka Excel → kompilasi → bikin laporan
+4. Print / kirim email / WA
+⏱️ Waktu: 15-60 menit, berulang setiap hari.
 ```
 
 ### Solution — AmaninAI
 ```
-Manager besok:
-1. Ketik: "Laporan penjualan hari ini 3 cabang, kirim ke Mas Noor"
+Staff TU / Admin besok:
+1. Ketik: "Laporan [apa] [kapan], kirim ke [siapa]"
 ⏱️ Waktu: 5 detik. Selesai.
 ```
+
+### Contoh Lintas Sektor
+
+```
+🏢 Bisnis:     "Laporan penjualan 3 cabang hari ini, kirim ke owner"
+🏥 Puskesmas:  "Pasien BPJS hari ini, obat yang hampir habis"
+🏫 Sekolah:    "Absensi kelas 6A minggu ini, siswa yang sering terlambat"
+🏛️ Dinas:      "Surat masuk yang belum disposisi, deadline besok"
+```
+
+---
+
+## 4. Setup Wizard & Template Organisasi
+
+### 4.1 1-Click Installer (Fase 2 — Public)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/katamsacorp-max/amaninAi/main/install.sh | bash
+```
+
+- Auto-detect OS & install dependencies
+- Auto-download model AI kecil (1-3 GB)
+- 5-10 menit langsung siap pakai
+
+### 4.2 Setup Wizard (5 Step)
+
+```
+Step 1: Selamat Datang + Nama Organisasi
+Step 2: Pilih Sektor → auto-config tools
+Step 3: Hubungkan AI (Ollama lokal / OpenAI cloud)
+Step 4: Hubungkan Data (ERP, database, CSV)
+Step 5: Undang Tim → Selesai!
+```
+
+### 4.3 Template per Sektor
+
+| Sektor | Tools Bawaan | Konektor Data |
+|---|---|---|
+| 🏢 Bisnis | Laporan penjualan, stok, PO, piutang | ERP, POS, Excel |
+| 🏥 Kesehatan | Rekam medis, antrian, stok obat, rujukan | SIK, P-Care, Excel |
+| 🏫 Pendidikan | Jadwal, absensi, nilai, raport, surat | Dapodik, Excel |
+| 🏛️ Pemerintah | Surat, disposisi, arsip, laporan | SIKD, SIPD, Excel |
+| 🎛️ Custom | Pilih dari 20+ tools | REST API, SQL, CSV |
 
 ---
 
