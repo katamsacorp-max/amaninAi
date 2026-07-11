@@ -1,0 +1,74 @@
+{# Tab Chat — konten chat dengan SSE streaming #}
+<div class="chat-container">
+    <!-- Messages Area -->
+    <div id="chat-messages" class="chat-messages">
+        {% if messages %}
+            {% for msg in messages %}
+                {% if msg.role == "user" %}
+                <div class="chat-row chat-row-user">
+                    <div class="chat-bubble chat-bubble-user">
+                        <div class="chat-meta">👤 {{ user_name }}</div>
+                        <div class="chat-text">{{ msg.content }}</div>
+                    </div>
+                </div>
+                {% elif msg.role == "assistant" %}
+                <div class="chat-row chat-row-ai">
+                    <div class="chat-bubble chat-bubble-ai">
+                        <div class="chat-meta">🤖 AmaninAI</div>
+                        <div class="chat-text markdown-body">{{ msg.content }}</div>
+                        {% if msg.tool_result %}
+                        <div class="tool-card">
+                            <div class="tool-card-header">📊 Hasil Tool</div>
+                            <div class="tool-card-body">{{ msg.tool_result }}</div>
+                            <div class="tool-card-actions">
+                                <button class="btn btn-accept">✅ ACCEPT</button>
+                                <button class="btn btn-ghost">✏️ Revisi</button>
+                                <button class="btn btn-ghost">📥 Download</button>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        {% else %}
+        <div class="chat-empty">
+            <div class="chat-empty-icon">🛡️</div>
+            <h3>Selamat datang di AmaninAI</h3>
+            <p>Ketik perintah di bawah untuk memulai</p>
+            <div class="chat-suggestions">
+                <a href="?q=Laporan+penjualan+hari+ini" class="chat-suggestion-pill">📊 Laporan penjualan</a>
+                <a href="?q=Cek+stok+barang" class="chat-suggestion-pill">📦 Cek stok</a>
+                <a href="?q=Bikinin+PO" class="chat-suggestion-pill">📝 Bikin PO</a>
+                <a href="?q=Piutang+jatuh+tempo" class="chat-suggestion-pill">💰 Piutang</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Input Area -->
+    <div class="chat-input-area">
+        <form method="POST"
+              action="/chat/{{ active_session.id }}"
+              hx-post="/chat/{{ active_session.id }}"
+              hx-target="#chat-messages"
+              hx-swap="beforeend scroll:bottom"
+              class="chat-input-form">
+            <input type="hidden" name="search" value="{{ 'on' if search_enabled else '' }}">
+            <input type="text" name="message" value="{{ query or '' }}" autofocus
+                   class="chat-input"
+                   placeholder="Ketik perintah di sini...">
+            <button type="submit" name="action" value="search"
+                    class="btn btn-ghost chat-btn-search" title="Cari web">
+                🌐
+            </button>
+            <button type="submit" class="btn btn-primary chat-btn-send">
+                ▶️
+            </button>
+        </form>
+        <div class="chat-input-footer">
+            AmaninAI v0.2 · 100% lokal · {{ active_session.model or "llama3.2:3b" }}
+            {% if search_enabled %}· 🌐 Search ON{% endif %}
+        </div>
+    </div>
+</div>

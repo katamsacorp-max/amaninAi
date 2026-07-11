@@ -1,0 +1,81 @@
+{# Tab Tools Visual — status & manage tools #}
+<div class="tools-panel" x-data="toolsPanel()">
+    <div class="tools-header">
+        <h3>📊 Tools — Status & History</h3>
+        <button class="btn btn-sm btn-ghost" @click="refreshTools">🔄 Refresh</button>
+    </div>
+
+    <div class="tools-list">
+        <template x-for="tool in tools" :key="tool.name">
+            <div class="tool-item" :class="{inactive: !tool.enabled}">
+                <div class="tool-item-header">
+                    <span class="tool-status" :class="tool.enabled ? 'active' : 'inactive'"
+                          x-text="tool.enabled ? '🟢' : '⚪'"></span>
+                    <span class="tool-name" x-text="tool.name"></span>
+                    <span class="tool-badge" x-text="tool.enabled ? 'Aktif' : 'Inaktif'"></span>
+                </div>
+                <div class="tool-item-body">
+                    <div class="tool-stats" x-show="tool.enabled">
+                        <span x-text="tool.exec_count || 0"></span> eksekusi
+                        <span x-show="tool.last_run">· Last: <span x-text="tool.last_run"></span></span>
+                    </div>
+                    <div class="tool-item-actions">
+                        <button class="btn btn-sm btn-accept" x-show="!tool.enabled" @click="toggleTool(tool.name, true)">▶️ Enable</button>
+                        <button class="btn btn-sm btn-ghost" x-show="tool.enabled" @click="testTool(tool.name)">▶️ Test</button>
+                        <button class="btn btn-sm btn-ghost">📋 History</button>
+                        <button class="btn btn-sm btn-ghost" @click="toggleTool(tool.name, !tool.enabled)">⚙️ Config</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <div x-show="tools.length === 0" class="tools-empty">
+            <p>Belum ada tools terdaftar.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+function toolsPanel() {
+    return {
+        tools: [],
+
+        async init() {
+            await this.refreshTools();
+        },
+
+        async refreshTools() {
+            try {
+                const resp = await fetch('/api/v1/tools');
+                const data = await resp.json();
+                this.tools = data.tools || data || [];
+            } catch (e) {
+                console.error('Gagal load tools:', e);
+            }
+        },
+
+        async toggleTool(name, enable) {
+            try {
+                await fetch('/api/v1/admin/tools/' + name, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({enabled: enable})
+                });
+                await this.refreshTools();
+            } catch (e) {
+                alert('Gagal update tool');
+            }
+        },
+
+        async testTool(name) {
+            try {
+                const resp = await fetch('/api/v1/tools/' + name + '/execute', { method: 'POST' });
+                const data = await resp.json();
+                alert('Tool response: ' + JSON.stringify(data, null, 2));
+            } catch (e) {
+                alert('Gagal test tool: ' + e.message);
+            }
+        }
+    };
+}
+</script>

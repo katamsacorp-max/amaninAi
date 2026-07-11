@@ -1,32 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Login — AmaninAI{% endblock %}
 {% block content %}
-<div class="min-h-screen flex items-center justify-center gradient-bg">
-    <div class="card max-w-md mx-4 w-full">
-        <div class="text-center mb-6">
-            <div class="text-5xl mb-2">🛡️</div>
-            <h1 class="text-2xl font-bold">AmaninAI</h1>
-            <p class="text-gray-500 mt-1">Lokal AI Asisten Kamu</p>
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="auth-logo-icon">🛡️</div>
+            <h1>AmaninAI</h1>
+            <p>Lokal AI Asisten Kamu</p>
         </div>
 
         {% if error %}
-        <div class="bg-red-50 border border-red-200 text-danger px-4 py-3 rounded-lg mb-4 text-sm">{{ error }}</div>
+        <div class="auth-error">{{ error }}</div>
         {% endif %}
 
-        <form method="POST" action="/login">
-            <div class="mb-4">
-                <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input type="email" name="email" required placeholder="nama@organisasi.id">
-            </div>
-            <div class="mb-6">
-                <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                <input type="password" name="password" required placeholder="••••••••">
-            </div>
-            <button type="submit" class="btn-primary w-full py-3 rounded-lg font-semibold">Masuk</button>
+        <form method="POST" action="/login" class="auth-form">
+            <label>Email</label>
+            <input type="email" name="email" required placeholder="nama@organisasi.id">
+            <label>Password</label>
+            <input type="password" name="password" required placeholder="••••••••">
+            <button type="submit" style="background: var(--primary);">Masuk</button>
         </form>
 
-        <p class="text-center text-sm text-gray-500 mt-4">
-            Belum punya akun? <a href="/register" class="font-medium">Daftar di sini</a>
+        <p class="auth-link">
+            Belum punya akun? <a href="/register">Daftar di sini</a>
         </p>
     </div>
 </div>

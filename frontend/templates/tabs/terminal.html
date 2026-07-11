@@ -1,0 +1,75 @@
+{# Tab Terminal — Admin Only #}
+<div class="terminal-container">
+    <div class="terminal-info">
+        ⚠️ Terminal hanya untuk admin IT. Jangan eksekusi perintah yang tidak dikenal.
+    </div>
+    <div id="terminal" class="terminal-box"></div>
+</div>
+
+<script>
+(function() {
+    if (typeof Terminal === 'undefined') {
+        document.getElementById('terminal').innerHTML =
+            '<div class="terminal-error">Terminal gagal dimuat. Pastikan koneksi internet untuk load xterm.js</div>';
+        return;
+    }
+
+    const term = new Terminal({
+        cursorBlink: true,
+        fontSize: 14,
+        fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+        theme: {
+            background: '#1a1b26',
+            foreground: '#a9b1d6',
+            cursor: '#c0caf5',
+        },
+    });
+
+    const fitAddon = new FitAddon.FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(document.getElementById('terminal'));
+    fitAddon.fit();
+
+    // WebSocket untuk terminal
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${location.host}/ws/terminal?token=${getToken()}`;
+    let ws;
+
+    function connect() {
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+            term.writeln('\x1b[32m🖥️ Terminal AmaninAI — Connected\x1b[0m');
+            term.writeln('');
+        };
+
+        ws.onmessage = (event) => {
+            term.write(event.data);
+        };
+
+        ws.onclose = () => {
+            term.writeln('\r\n\x1b[33m⚠️ Disconnected. Reconnecting...\x1b[0m');
+            setTimeout(connect, 3000);
+        };
+
+        ws.onerror = () => {
+            term.writeln('\r\n\x1b[31m❌ Connection error\x1b[0m');
+        };
+    }
+
+    term.onData((data) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(data);
+        }
+    });
+
+    function getToken() {
+        const match = document.cookie.match(/token=([^;]+)/);
+        return match ? match[1] : '';
+    }
+
+    connect();
+
+    window.addEventListener('resize', () => fitAddon.fit());
+})();
+</script>

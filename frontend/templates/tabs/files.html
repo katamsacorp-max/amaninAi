@@ -1,0 +1,79 @@
+{# Tab File Browser #}
+<div class="file-browser" x-data="fileBrowser()">
+    <div class="file-browser-header">
+        <div class="file-browser-path">
+            <span class="file-path-segment">/exports</span>
+            <span class="file-path-separator">/</span>
+        </div>
+        <div class="file-browser-actions">
+            <button class="btn btn-sm btn-ghost" @click="refreshFiles">🔄 Refresh</button>
+        </div>
+    </div>
+
+    <div class="file-list">
+        <template x-if="files.length === 0">
+            <div class="file-empty">
+                <div class="file-empty-icon">📁</div>
+                <p>Belum ada file. Hasil export tool akan muncul di sini.</p>
+            </div>
+        </template>
+
+        <template x-for="f in files" :key="f.name">
+            <div class="file-row" :class="{selected: selectedFile === f.name}"
+                 @click="selectFile(f.name)">
+                <span class="file-icon" x-text="f.is_dir ? '📁' : fileIcon(f.name)"></span>
+                <span class="file-name" x-text="f.name"></span>
+                <span class="file-size" x-text="f.size_display || '-'"></span>
+                <span class="file-date" x-text="f.modified || ''"></span>
+                <div class="file-row-actions" x-show="selectedFile === f.name">
+                    <a :href="'/api/v1/files/download?path=' + f.name" class="btn btn-sm btn-accept">📥</a>
+                    <button class="btn btn-sm btn-ghost" @click="deleteFile(f.name)">🗑️</button>
+                </div>
+            </div>
+        </template>
+    </div>
+</div>
+
+<script>
+function fileBrowser() {
+    return {
+        files: [],
+        selectedFile: null,
+
+        async init() {
+            await this.refreshFiles();
+        },
+
+        async refreshFiles() {
+            try {
+                const resp = await fetch('/api/v1/files');
+                const data = await resp.json();
+                this.files = data.files || [];
+            } catch (e) {
+                console.error('Gagal load files:', e);
+            }
+        },
+
+        selectFile(name) {
+            this.selectedFile = this.selectedFile === name ? null : name;
+        },
+
+        fileIcon(name) {
+            const ext = name.split('.').pop().toLowerCase();
+            const icons = { pdf: '📄', csv: '📊', xlsx: '📊', json: '📋', txt: '📝', py: '🐍' };
+            return icons[ext] || '📄';
+        },
+
+        async deleteFile(name) {
+            if (!confirm('Hapus ' + name + '?')) return;
+            try {
+                await fetch('/api/v1/files/' + encodeURIComponent(name), { method: 'DELETE' });
+                await this.refreshFiles();
+                this.selectedFile = null;
+            } catch (e) {
+                alert('Gagal hapus file');
+            }
+        }
+    };
+}
+</script>
